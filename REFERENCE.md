@@ -30,12 +30,23 @@ tunnel, or declare a `cloudflared::tunnel` resource yourself.
 
 The following parameters are available in the `cloudflared` class:
 
+* [`version`](#-cloudflared--version)
 * [`package_ensure`](#-cloudflared--package_ensure)
 * [`service_enable`](#-cloudflared--service_enable)
 * [`service_ensure`](#-cloudflared--service_ensure)
 * [`tunnel_name`](#-cloudflared--tunnel_name)
 * [`credentials_file`](#-cloudflared--credentials_file)
 * [`ingress`](#-cloudflared--ingress)
+
+##### <a name="-cloudflared--version"></a>`version`
+
+Data type: `Pattern[/\A(latest|\d{4}\.\d{1,2}\.\d+)\z/]`
+
+The cloudflared release to install, e.g. `2026.11.1`, or `latest`. Changing it
+upgrades or downgrades installed nodes. `latest` follows new releases using the
+`cloudflared` fact, which queries GitHub on each agent run.
+
+Default value: `'latest'`
 
 ##### <a name="-cloudflared--package_ensure"></a>`package_ensure`
 

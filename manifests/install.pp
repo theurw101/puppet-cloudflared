@@ -1,6 +1,16 @@
 # @summary Install cloudflared package
 class cloudflared::install {
-  $package_url = 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux'
+  # Resolve 'latest' to a real release via the cloudflared fact, so a new release gets a new
+  # file name and is downloaded. Without the fact (fresh node) fall back to GitHub's latest URL;
+  # if GitHub was unreachable when facts ran, keep the installed version.
+  $target_version = $cloudflared::version ? {
+    'latest' => [$facts.dig('cloudflared', 'latest'), $facts.dig('cloudflared', 'installed'), 'latest'].filter |$v| { $v =~ NotUndef }[0],
+    default  => $cloudflared::version,
+  }
+  $package_url = $target_version ? {
+    'latest' => 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux',
+    default  => "https://github.com/cloudflare/cloudflared/releases/download/${target_version}/cloudflared-linux",
+  }
   # os.architecture is amd64/arm64 on Debian and x86_64/aarch64 on RedHat/Suse
   $arch = $facts['os']['architecture'] ? {
     /^(x86_64|amd64)$/  => 'x86_64',
@@ -17,25 +27,29 @@ class cloudflared::install {
           'x86_64'  => 'amd64',
           'aarch64' => 'arm64',
         }
-        archive { '/tmp/cloudflared.deb':
+        $package_file = "/tmp/cloudflared-${target_version}.deb"
+        archive { $package_file:
           source => "${package_url}-${deb_arch}.deb",
         }
+        # 'latest' with a local source means "the version in package_file"; dpkg -i also downgrades
         package { 'cloudflared':
-          ensure   => $cloudflared::package_ensure,
+          ensure   => latest, # lint:ignore:package_ensure
           provider => 'dpkg',
-          source   => '/tmp/cloudflared.deb',
-          require  => Archive['/tmp/cloudflared.deb'],
+          source   => $package_file,
+          require  => Archive[$package_file],
         }
       }
       'RedHat', 'Suse': {
-        archive { '/tmp/cloudflared.rpm':
+        $package_file = "/tmp/cloudflared-${target_version}.rpm"
+        archive { $package_file:
           source => "${package_url}-${arch}.rpm",
         }
+        # the rpm provider updates with `rpm -U --oldpackage`, so downgrades work too
         package { 'cloudflared':
-          ensure   => $cloudflared::package_ensure,
+          ensure   => latest, # lint:ignore:package_ensure
           provider => 'rpm',
-          source   => '/tmp/cloudflared.rpm',
-          require  => Archive['/tmp/cloudflared.rpm'],
+          source   => $package_file,
+          require  => Archive[$package_file],
         }
       }
       default: {

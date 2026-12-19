@@ -4,6 +4,10 @@
 # set `tunnel_name` (and `credentials_file`) here to manage a single file-only
 # tunnel, or declare a `cloudflared::tunnel` resource yourself.
 #
+# @param version
+#   The cloudflared release to install, e.g. `2026.11.1`, or `latest`. Changing it
+#   upgrades or downgrades installed nodes. `latest` follows new releases using the
+#   `cloudflared` fact, which queries GitHub on each agent run.
 # @param package_ensure Whether cloudflared should be installed
 # @param service_enable Whether the service should start at boot
 # @param service_ensure Desired state of the cloudflared service
@@ -13,6 +17,7 @@
 # @param credentials_file Path to the Tunnel credentials file; required when `tunnel_name` is set
 # @param ingress Ingress rules for the tunnel declared via `tunnel_name`
 class cloudflared (
+  Pattern[/\A(latest|\d{4}\.\d{1,2}\.\d+)\z/] $version = 'latest',
   Enum['present','absent'] $package_ensure = 'present',
   Boolean $service_enable = true,
   Enum['running','stopped'] $service_ensure = 'running',

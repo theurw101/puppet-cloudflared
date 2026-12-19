@@ -116,12 +116,15 @@ class { 'cloudflared':
 
 | Parameter        | Type                       | Default                              |
 | ---------------- | ----------------           | ------------------------------------ |
-| package_ensure   | String                     | present                              |
+| version          | `latest` or e.g. `2026.11.1` | latest                             |
+| package_ensure   | Enum['present', 'absent']  | present                              |
 | service_enable   | Boolean                    | true                                 |
 | service_ensure   | Enum['running', 'stopped'] | running                              |
 | tunnel_name      | Optional[String]           | undef                                |
 | credentials_file | Optional[String]           | undef                                |
 | ingress          | Array[Hash]                | `[{ service => 'http_status:404' }]` |
+
+Set `version` to a release tag such as `2026.11.1` to pin cloudflared; changing it upgrades or downgrades nodes that already have it installed. With `latest`, the module's `cloudflared` fact looks up the newest release on GitHub during each agent run, so nodes follow new releases automatically. If GitHub cannot be reached, the installed version is kept.
 
 The cloudflared service is running and enabled at boot by default. Set `service_ensure => 'stopped'` and/or `service_enable => false` on the `cloudflared` class to override these defaults; service state is managed at the class level, not per tunnel. With API-managed tunnel creation, the tunnel resource is ordered before the service, so Puppet creates or finds the tunnel and writes its credentials JSON and config before applying the desired service state. No browser login is run; the API token authenticates tunnel creation.
 
