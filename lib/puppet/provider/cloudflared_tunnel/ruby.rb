@@ -16,11 +16,7 @@ Puppet::Type.type(:cloudflared_tunnel).provide(:ruby) do # REGISTER PROVIDER NAM
 
     # read and parse local credentials
     credentials = JSON.parse(File.read(resource[:credentials_file]))
-    credentials.is_a?(Hash) &&
-      credentials['TunnelID'] == tunnel['id'] && # credentials must belong to the tunnel Cloudflare reports
-      credentials['AccountTag'] == resource[:account_id] && # must belong to the Cloudflare account from the manifest
-      credentials['TunnelName'] == resource[:name] && # tunnel name must match
-      credentials['TunnelSecret'] == unwrap(resource[:tunnel_secret]) && # secret must match the one supplied in the manifest
+    credentials_match?(credentials, tunnel, unwrap(resource[:tunnel_secret])) &&
       File.read(resource[:config_file]) == config_content(tunnel['id'])
   rescue Errno::ENOENT, JSON::ParserError # does not exist or not valid JSON?
     false
@@ -31,14 +27,16 @@ Puppet::Type.type(:cloudflared_tunnel).provide(:ruby) do # REGISTER PROVIDER NAM
     secret = unwrap(resource[:tunnel_secret]) # make tunnel_secret plain text
     tunnel = find_tunnel # look up tunnel
 
+    existing_credentials = {}
     if tunnel # tunnel already exists
-      ensure_existing_tunnel_secret(tunnel, secret)
+      existing_credentials = ensure_existing_tunnel_secret(tunnel, secret)
     else # no tunnel exists
       # create a new tunnel through the Cloudflare API
       tunnel = cloudflare_api.create_local_tunnel(name: resource[:name], tunnel_secret: secret)
     end
 
-    credentials = { # build creds in JSON format
+    # keep extra keys from an adopted file (e.g. Endpoint written by cloudflared)
+    credentials = existing_credentials.merge( # build creds in JSON format
       # prefer AccountTag the API returned, or fall back to the manifest
       'AccountTag' => tunnel['account_tag'] || resource[:account_id],
       # tunnel_id
@@ -47,7 +45,7 @@ Puppet::Type.type(:cloudflared_tunnel).provide(:ruby) do # REGISTER PROVIDER NAM
       'TunnelName' => resource[:name],
       # secret
       'TunnelSecret' => secret,
-    }
+    )
 
     # write creds file
     write_file(resource[:credentials_file], "#{JSON.pretty_generate(credentials)}\n", 0o600)
@@ -86,17 +84,23 @@ Puppet::Type.type(:cloudflared_tunnel).provide(:ruby) do # REGISTER PROVIDER NAM
 
     # read and parse the credentials file
     credentials = JSON.parse(File.read(credentials_path))
-    if credentials['TunnelID'] == tunnel['id'] && # does id match?
-       credentials['TunnelSecret'] == secret && # does secret match?
-       credentials['AccountTag'] == resource[:account_id] && # does account tag match?
-       credentials['TunnelName'] == resource[:name] # does tunnel name match?
-      return # return if all checks pass
-    end
+    return credentials if credentials_match?(credentials, tunnel, secret) # return parsed creds if all checks pass
 
     # raise mismatch error
     raise Puppet::Error, "Credentials at #{credentials_path} do not match Cloudflare tunnel #{resource[:name].inspect} and the supplied tunnel_secret"
   rescue JSON::ParserError # give clean error if credentials file is not valid JSON
     raise Puppet::Error, "Credentials at #{credentials_path} are not valid JSON"
+  end
+
+  # DO LOCAL CREDENTIALS BELONG TO THIS TUNNEL, ACCOUNT AND SECRET?
+  # TunnelName is written by this module but not by `cloudflared tunnel create`,
+  # so a missing name is accepted; a name that is present must match.
+  def credentials_match?(credentials, tunnel, secret)
+    credentials.is_a?(Hash) &&
+      credentials['TunnelID'] == tunnel['id'] && # credentials must belong to the tunnel Cloudflare reports
+      credentials['AccountTag'] == resource[:account_id] && # must belong to the Cloudflare account from the manifest
+      credentials['TunnelSecret'] == secret && # secret must match the one supplied in the manifest
+      credentials.fetch('TunnelName', resource[:name]) == resource[:name] # tunnel name must match if present
   end
 
   def config_content(tunnel_id)

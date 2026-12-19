@@ -79,7 +79,7 @@ ingress:
 
 Multiple ingress rules can also by added.
 
-The existing file-only behavior remains available when `account_id`, `api_token`, and `tunnel_secret` are omitted. Supply all three parameters to enable API-managed creation. To adopt a tunnel that already exists in Cloudflare, the credentials file must already be present at `credentials_file` and match the tunnel ID, account, name, and stable secret. The API does not allow this module to recover an existing tunnel secret, so mismatches fail rather than replacing credentials with an unusable file.
+The existing file-only behavior remains available when `account_id`, `api_token`, and `tunnel_secret` are omitted. Supply all three parameters to enable API-managed creation. To adopt a tunnel that already exists in Cloudflare, the credentials file must already be present at `credentials_file` and match the tunnel ID, account, and stable secret (`TunnelID`, `AccountTag`, `TunnelSecret`). A file written by `cloudflared tunnel create` works as-is: it has no `TunnelName`, and Puppet adds it while keeping other keys such as `Endpoint`. If a `TunnelName` is present, it must match the tunnel name. The API does not allow this module to recover an existing tunnel secret, so mismatches fail rather than replacing credentials with an unusable file.
 
 The domain's DNS zone must already be added to and active in your Cloudflare account. Puppet does not register domains or manage public hostname DNS routes. Add the required DNS record, typically a CNAME, in the **DNS → Records** section of [dash.cloudflare.com](https://dash.cloudflare.com), or create the CNAME manually with:
 
