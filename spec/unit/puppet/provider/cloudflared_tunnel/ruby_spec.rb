@@ -75,6 +75,52 @@ RSpec.describe Puppet::Type.type(:cloudflared_tunnel).provider(:ruby) do
     expect(api).not_to have_received(:create_local_tunnel)
   end
 
+  context 'with a credentials file written by cloudflared tunnel create' do
+    # cloudflared writes no TunnelName, and may write an Endpoint
+    let(:cloudflared_credentials) do
+      {
+        'AccountTag' => account_id,
+        'TunnelSecret' => secret,
+        'TunnelID' => 'tunnel-uuid',
+        'Endpoint' => '',
+      }
+    end
+
+    before do
+      File.write(credentials_file, JSON.generate(cloudflared_credentials))
+      allow(api).to receive(:find_local_tunnel).with('website').and_return('id' => 'tunnel-uuid')
+    end
+
+    it 'adopts the tunnel and keeps extra keys' do
+      expect { provider.create }.not_to raise_error
+      expect(api).not_to have_received(:create_local_tunnel)
+      expect(JSON.parse(File.read(credentials_file))).to eq(cloudflared_credentials.merge('TunnelName' => 'website'))
+    end
+
+    it 'recognizes the tunnel once the config matches' do
+      File.write(config_file, YAML.dump(
+                                'tunnel' => 'tunnel-uuid',
+                                'credentials-file' => credentials_file,
+                                'ingress' => resource[:ingress],
+                              ))
+
+      expect(provider.exists?).to be(true)
+    end
+  end
+
+  it 'refuses to adopt credentials that name a different tunnel' do
+    File.write(credentials_file, JSON.generate({
+                                                 'AccountTag' => account_id,
+                                                 'TunnelID' => 'tunnel-uuid',
+                                                 'TunnelName' => 'other-tunnel',
+                                                 'TunnelSecret' => secret,
+                                               }))
+    allow(api).to receive(:find_local_tunnel).with('website').and_return('id' => 'tunnel-uuid')
+
+    expect { provider.create }.to raise_error(Puppet::Error, %r{do not match})
+    expect(provider.exists?).to be(false)
+  end
+
   it 'reports drift when the tunnel is missing from Cloudflare' do
     allow(api).to receive(:find_local_tunnel).with('website').and_return(nil)
 
