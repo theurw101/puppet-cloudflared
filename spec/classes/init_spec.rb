@@ -7,6 +7,9 @@ describe 'cloudflared' do
     context "on #{os}" do
       let(:facts) { os_facts }
 
+      let(:pkg_arch) { (os_facts[:os]['family'] == 'Debian') ? 'amd64' : 'x86_64' }
+      let(:ext) { (os_facts[:os]['family'] == 'Debian') ? 'deb' : 'rpm' }
+
       describe 'with default parameters' do
         it { is_expected.to compile.with_all_deps }
         it { is_expected.to contain_class('cloudflared::install') }
@@ -15,12 +18,41 @@ describe 'cloudflared' do
 
         case os_facts[:os]['family']
         when 'Debian'
-          it { is_expected.to contain_archive('/tmp/cloudflared.deb').with_source(%r{cloudflared-linux-amd64\.deb$}) }
-          it { is_expected.to contain_package('cloudflared').with(provider: 'dpkg', source: '/tmp/cloudflared.deb') }
+          it { is_expected.to contain_archive('/tmp/cloudflared-latest.deb').with_source(%r{/releases/latest/download/cloudflared-linux-amd64\.deb$}) }
+          it { is_expected.to contain_package('cloudflared').with(ensure: 'latest', provider: 'dpkg', source: '/tmp/cloudflared-latest.deb') }
         when 'RedHat', 'Suse'
-          it { is_expected.to contain_archive('/tmp/cloudflared.rpm').with_source(%r{cloudflared-linux-x86_64\.rpm$}) }
-          it { is_expected.to contain_package('cloudflared').with(provider: 'rpm', source: '/tmp/cloudflared.rpm') }
+          it { is_expected.to contain_archive('/tmp/cloudflared-latest.rpm').with_source(%r{/releases/latest/download/cloudflared-linux-x86_64\.rpm$}) }
+          it { is_expected.to contain_package('cloudflared').with(ensure: 'latest', provider: 'rpm', source: '/tmp/cloudflared-latest.rpm') }
         end
+      end
+
+      context 'with a pinned version' do
+        let(:params) { { version: '2026.11.1' } }
+
+        it do
+          is_expected.to contain_archive("/tmp/cloudflared-2026.11.1.#{ext}")
+            .with_source("https://github.com/cloudflare/cloudflared/releases/download/2026.11.1/cloudflared-linux-#{pkg_arch}.#{ext}")
+        end
+
+        it { is_expected.to contain_package('cloudflared').with(ensure: 'latest', source: "/tmp/cloudflared-2026.11.1.#{ext}") }
+      end
+
+      context 'with version latest and the cloudflared fact' do
+        let(:facts) { os_facts.merge(cloudflared: { 'installed' => '2026.11.1', 'latest' => '2026.12.2' }) }
+
+        it { is_expected.to contain_archive("/tmp/cloudflared-2026.12.2.#{ext}").with_source(%r{/releases/download/2026\.12\.2/}) }
+      end
+
+      context 'with version latest when GitHub was unreachable' do
+        let(:facts) { os_facts.merge(cloudflared: { 'installed' => '2026.11.1' }) }
+
+        it { is_expected.to contain_archive("/tmp/cloudflared-2026.11.1.#{ext}").with_source(%r{/releases/download/2026\.11\.1/}) }
+      end
+
+      context 'with an invalid version' do
+        let(:params) { { version: 'v2026.11' } }
+
+        it { is_expected.to compile.and_raise_error(%r{version}) }
       end
 
       describe 'with default parameters (no tunnel)' do
@@ -69,9 +101,9 @@ describe 'cloudflared' do
 
         case os_facts[:os]['family']
         when 'Debian'
-          it { is_expected.to contain_archive('/tmp/cloudflared.deb').with_source(%r{cloudflared-linux-arm64\.deb$}) }
+          it { is_expected.to contain_archive('/tmp/cloudflared-latest.deb').with_source(%r{cloudflared-linux-arm64\.deb$}) }
         when 'RedHat', 'Suse'
-          it { is_expected.to contain_archive('/tmp/cloudflared.rpm').with_source(%r{cloudflared-linux-aarch64\.rpm$}) }
+          it { is_expected.to contain_archive('/tmp/cloudflared-latest.rpm').with_source(%r{cloudflared-linux-aarch64\.rpm$}) }
         end
       end
 
@@ -93,8 +125,7 @@ describe 'cloudflared' do
         it { is_expected.to compile.with_all_deps }
         it { is_expected.to contain_package('cloudflared').with_ensure('absent') }
         it { is_expected.to contain_exec('uninstall_cloudflared_service') }
-        it { is_expected.not_to contain_archive('/tmp/cloudflared.deb') }
-        it { is_expected.not_to contain_archive('/tmp/cloudflared.rpm') }
+        it { is_expected.to have_archive_resource_count(0) }
         it { is_expected.to contain_service('cloudflared').with(ensure: 'stopped', enable: false) }
       end
     end
