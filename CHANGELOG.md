@@ -4,9 +4,18 @@ All notable changes to this project will be documented in this file.
 Each new release typically also includes the latest modulesync defaults.
 These should not affect the functionality of the module.
 
-## [v1.1.0](https://github.com/theurw101/puppet-cloudflared/tree/v1.1.0) (2026-11-21)
+## [v1.2.0](https://github.com/theurw101/puppet-cloudflared/tree/v1.2.0) (2026-12-21)
 
-[Full Changelog](https://github.com/theurw101/puppet-cloudflared/compare/1.0.0...v1.1.0)
+[Full Changelog](https://github.com/theurw101/puppet-cloudflared/compare/1.1.0...v1.2.0)
+
+**Merged pull requests:**
+
+- Add version parameter to pin or follow cloudflared releases [\#23](https://github.com/theurw101/puppet-cloudflared/pull/23) ([theurw101](https://github.com/theurw101))
+- Allow adopting tunnels created by cloudflared tunnel create [\#22](https://github.com/theurw101/puppet-cloudflared/pull/22) ([theurw101](https://github.com/theurw101))
+
+## [1.1.0](https://github.com/theurw101/puppet-cloudflared/tree/1.1.0) (2026-11-21)
+
+[Full Changelog](https://github.com/theurw101/puppet-cloudflared/compare/1.0.0...1.1.0)
 
 **Merged pull requests:**
 
